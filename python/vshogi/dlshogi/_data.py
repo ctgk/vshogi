@@ -34,52 +34,46 @@ class Data:
         if self.sfen.count(' ') == 3:
             self.sfen = ' '.join(self.sfen.split(' ')[:3])
 
-    def merge(self, other: "Data", *, max_weight: float = 10.0) -> "Data":
+    def merge(self, other: "Data") -> "Data":
         if not isinstance(other, Data):
             raise TypeError(f"Cannot merge Data with {type(other)} type.")
         if self.sfen != other.sfen:
             raise ValueError("Cannot merge data with different game positions")
         assert self.count == 1
         total_count = self.count + other.count
+        total_weight = self.weight + other.weight
         return Data(
             sfen=self.sfen,
             policy=self._normalize(
                 {
-                    m: self._weighted_or_moving_average(
-                        self.policy.get(m, 0.0),
-                        other.policy.get(m, 0.0),
-                        other.count,
+                    m: (
+                        self.policy.get(m, 0.0) * self.count
+                        + other.policy.get(m, 0.0) * other.count
                     )
+                    / total_count
                     for m in (
                         set(self.policy.keys()) | set(other.policy.keys())
                     )
                 }
             ),
             value01=(
-                self._weighted_or_moving_average(
-                    self.value01, other.value01, other.count
-                )
+                (self.value01 * self.weight + other.value01 * other.weight)
+                / total_weight
                 if isinstance(self.value01, float)
                 else {
-                    m: self._weighted_or_moving_average(
-                        self.value01.get(m, 0.5),
-                        other.value01.get(m, 0.5),
-                        other.count,
+                    m: (
+                        self.self.value01.get(m, 0.5) * self.weight
+                        + other.value01.get(m, 0.5) * other.weight
                     )
+                    / total_weight
                     for m in set(self.value01.keys())
                     | set(other.value01.keys())
                 }
             ),
-            weight=min(self.weight + other.weight, max_weight),
+            weight=total_weight,
             malignancy=self.malignancy,
             count=total_count,
         )
-
-    def _weighted_or_moving_average(self, a, b, nb: int):
-        n = self.count + nb
-        if n < 100:
-            return (a * self.count + b * nb) / n
-        return 0.01 * a + 0.99 * b
 
     @staticmethod
     def _normalize(d: dict) -> dict:

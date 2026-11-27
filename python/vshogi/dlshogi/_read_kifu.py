@@ -1,3 +1,5 @@
+from typing import Literal
+
 import numpy as np
 import pandas as pd
 
@@ -9,7 +11,7 @@ def read_kifu(
     *,
     lambda_: float = 0.0,
     discount_factor: float = 1.0,
-    importance_decay: float = 1.0,
+    importance_decay: float | Literal["policy"] = 1.0,
     result_backup_rate: float = 1.0,
     tail_fraction: float | None = None,
     follow_any_path: bool = True,
@@ -25,7 +27,7 @@ def read_kifu(
         by default 0.0 (pure bootstrapping).
     discount_factor : float, optional
         Discount factor of result value, by default 1.
-    importance_decay : float, optional
+    importance_decay : float | Literal['policy'], optional
         Decay factor of data importance of each game position, by default 1.
     result_backup_rate : float, optional
         `value = result_rate * result + (1 - result_rate) * q_value`
@@ -56,7 +58,6 @@ def read_kifu(
     df["malignancy"] = df["malignancy"].apply(lambda x: max(x, 0.01))
     game_class = _infer_game_variant(df['sfen'][0])
     move_class = game_class._get_move_class()
-    df['weight'] = _compute_weight(df, importance_decay)
     if tail_fraction is not None:
         df = df.tail(int(total_ply * tail_fraction))
         df.reset_index(drop=True, inplace=True)
@@ -64,6 +65,7 @@ def read_kifu(
         return df
     df["move"] = df["move"].apply(lambda s: move_class(s))
     df['policy'] = _preprocess_policy(df, move_class)
+    df['weight'] = _compute_weight(df, importance_decay)
     df['z_weight'] = _compute_z_weight(
         df,
         result_backup_rate,
@@ -168,7 +170,20 @@ def _compute_z_weight(
     ]
 
 
-def _compute_weight(df: pd.DataFrame, importance_decay: float) -> np.ndarray:
+def _compute_weight(
+    df: pd.DataFrame,
+    importance_decay: float | Literal["policy"],
+) -> np.ndarray:
+    if importance_decay == "policy":
+        weights = df.apply(
+            lambda row: (
+                row["policy"].get(row["move"], 1.0)
+                / max(row["policy"].values(), default=1.0)
+            ),
+            axis=1,
+        ).values
+        weights = np.cumprod(weights[::-1])[::-1]
+        return np.maximum(weights, 0.01)
     dq = (df['q_value'].values[:-2] - df['q_value'].values[2:]).tolist() + [
         0.0,
         0.0,

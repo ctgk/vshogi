@@ -178,6 +178,11 @@ class _NetworkTrainer:
             lambda_=self._loss["lambda"],
             discount_factor=self._loss["discount_factor"],
             follow_any_path=(self._loss["backup_path"] == "any"),
+            importance_decay=(
+                self._loss["importance_decay"]
+                if self._loss["importance_decay"] >= 0.0
+                else "policy"
+            ),
         )
         return [
             Data(
@@ -457,6 +462,18 @@ class _NetworkTrainer:
                     "Discount factor gamma used in target computation. 1.0 "
                     "keeps undiscounted returns (or values), while smaller "
                     "values down-weight distant future outcomes (or values)."
+                ),
+            ),
+            "loss-importance-decay": cl.option(
+                f"--{prefix}loss-importance-decay",
+                default=1.0,
+                type=float,
+                show_default=True,
+                help=(
+                    "Decay factor for position importance. 1 disables decay; "
+                    "smaller positive values down-weight later positions, "
+                    "with a minimum weight of 0.1. A negative value uses the "
+                    "recorded move's cumulative policy probability instead."
                 ),
             ),
             "loss-backup": cl.option(
