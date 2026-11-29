@@ -178,10 +178,8 @@ class _NetworkTrainer:
             lambda_=self._loss["lambda"],
             discount_factor=self._loss["discount_factor"],
             follow_any_path=(self._loss["backup_path"] == "any"),
-            importance_decay=(
-                self._loss["importance_decay"]
-                if self._loss["importance_decay"] >= 0.0
-                else "policy"
+            importance_decay={"off": 1.0, "policy": "policy"}.get(
+                self._loss["importance_decay"], 1.0
             ),
         )
         return [
@@ -230,7 +228,15 @@ class _NetworkTrainer:
                 for sfen, a in data.items()
             ]
         )
-        print(df_summary.sort_values(by="count", ascending=False).head(n=10))
+        if len(df_summary):
+            with pd.option_context(
+                'display.width', None, 'display.max_colwidth', None
+            ):
+                print(
+                    df_summary.sort_values(by="count", ascending=False).head(
+                        n=10
+                    )
+                )
 
     def _train(
         self,
@@ -466,14 +472,15 @@ class _NetworkTrainer:
             ),
             "loss-importance-decay": cl.option(
                 f"--{prefix}loss-importance-decay",
-                default=1.0,
-                type=float,
+                default="policy",
+                type=cl.Choice(["off", "policy"]),
                 show_default=True,
                 help=(
-                    "Decay factor for position importance. 1 disables decay; "
-                    "smaller positive values down-weight later positions, "
-                    "with a minimum weight of 0.1. A negative value uses the "
-                    "recorded move's cumulative policy probability instead."
+                    "Controls position importance. 'off' leaves all positions "
+                    "equally weighted; 'policy' assigns each position the "
+                    "cumulative probability of replaying the recorded moves "
+                    "from that position to the end of the game, normalized "
+                    "by each position's policy maximum."
                 ),
             ),
             "loss-backup": cl.option(
