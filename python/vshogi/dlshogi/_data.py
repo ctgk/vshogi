@@ -62,7 +62,7 @@ class Data:
                 if isinstance(self.value01, float)
                 else {
                     m: (
-                        self.self.value01.get(m, 0.5) * self.weight
+                        self.value01.get(m, 0.5) * self.weight
                         + other.value01.get(m, 0.5) * other.weight
                     )
                     / total_weight
