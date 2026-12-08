@@ -450,7 +450,7 @@ protected:
             if (m_state.in_check())
                 m_result = (turn == BLACK) ? BLACK_WIN : WHITE_WIN;
             else
-                m_result = DRAW;
+                m_result = C::nfold_repetition_result;
         }
         if (can_declare_win_by_king_enter())
             m_result = (turn == BLACK) ? BLACK_WIN : WHITE_WIN;

@@ -5,6 +5,7 @@
 
 #include "vshogi/common/color.hpp"
 #include "vshogi/common/direction.hpp"
+#include "vshogi/common/result.hpp"
 #include "vshogi/common/utils.hpp"
 
 namespace vshogi
@@ -337,6 +338,12 @@ public: // game rules
      * E.g. 4 in minishogi.
      */
     static constexpr uint nfold_repetitions = Param::nfold_repetitions;
+
+    /**
+     * @brief Result to set when n-fold repetition is reached.
+     */
+    static constexpr ResultEnum nfold_repetition_result
+        = Param::nfold_repetition_result;
 
     /**
      * @brief Array of initial piece count in the game.

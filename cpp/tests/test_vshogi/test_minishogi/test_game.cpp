@@ -565,7 +565,7 @@ TEST(test_minishogi_game, result)
         CHECK_EQUAL(vshogi::ONGOING, game.get_result());
         game.apply(MT::make_move(SQ_5B, SQ_5A)); // #repeat = 4
         CHECK_EQUAL(4, game.count_repetitions());
-        CHECK_EQUAL(vshogi::DRAW, game.get_result());
+        CHECK_EQUAL(vshogi::WHITE_WIN, game.get_result());
     }
     {
         auto game = Game();

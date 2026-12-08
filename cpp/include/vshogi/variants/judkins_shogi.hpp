@@ -124,6 +124,7 @@ struct Parameters
     static constexpr uint num_promotion_ranks = 2;
     static constexpr uint max_stand_sfen_length = 13; // "RBGSNPrbgsnp "
     static constexpr uint nfold_repetitions = 4;
+    static constexpr ResultEnum nfold_repetition_result = DRAW;
     static constexpr std::array<PieceEnum, 36> initial_position = {
         W_OU, W_FU, VOID, VOID, VOID, B_HI,
         W_KI, VOID, VOID, VOID, VOID, B_KA,

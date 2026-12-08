@@ -14,6 +14,7 @@
 #include "vshogi/common/move.hpp"
 #include "vshogi/common/notation.hpp"
 #include "vshogi/common/piece_traits.hpp"
+#include "vshogi/common/result.hpp"
 #include "vshogi/common/square_traits.hpp"
 #include "vshogi/common/stand.hpp"
 #include "vshogi/common/state.hpp"
@@ -141,6 +142,7 @@ struct Parameters
     static constexpr uint num_promotion_ranks = 3;
     static constexpr uint max_stand_sfen_length = 26; // "10p2l2n2sbr2g2P2L2N2SBR2G "
     static constexpr uint nfold_repetitions = 4;
+    static constexpr ResultEnum nfold_repetition_result = DRAW;
     static constexpr std::array<PieceEnum, 81> initial_position = {
         W_KY, VOID, W_FU, VOID, VOID, VOID, B_FU, VOID, B_KY,
         W_KE, W_KA, W_FU, VOID, VOID, VOID, B_FU, B_HI, B_KE,
