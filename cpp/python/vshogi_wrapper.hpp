@@ -431,6 +431,35 @@ inline void export_game(nanobind::module_& m)
                 return out;
             })
         .def_static(
+            "get_adjacent_attentions",
+            []() {
+                const auto n = Game::num_squares;
+                const auto shape = std::vector<size_t>({5u, n, n});
+                float* data = new float[5u * n * n];
+                auto out = nb::ndarray<nb::numpy, float>(
+                    data,
+                    shape.size(),
+                    shape.data(),
+                    nb::capsule(data, [](void* p) noexcept {
+                        delete[] static_cast<float*>(p);
+                    }));
+                for (auto d :
+                     {vshogi::DIR_N,
+                      vshogi::DIR_W,
+                      vshogi::DIR_E,
+                      vshogi::DIR_S}) {
+                    Game::attention_matrix(
+                        &data[(static_cast<int>(d) / 2) * n * n], {d});
+                }
+                Game::attention_matrix(
+                    &data[4 * n * n],
+                    {vshogi::DIR_N,
+                     vshogi::DIR_W,
+                     vshogi::DIR_E,
+                     vshogi::DIR_S});
+                return out;
+            })
+        .def_static(
             "get_diagonal_attention",
             []() {
                 const auto n = Game::num_squares;
@@ -445,6 +474,35 @@ inline void export_game(nanobind::module_& m)
                     }));
                 Game::attention_matrix(
                     data,
+                    {vshogi::DIR_NW,
+                     vshogi::DIR_NE,
+                     vshogi::DIR_SW,
+                     vshogi::DIR_SE});
+                return out;
+            })
+        .def_static(
+            "get_diagonal_attentions",
+            []() {
+                const auto n = Game::num_squares;
+                const auto shape = std::vector<size_t>({5u, n, n});
+                float* data = new float[5u * n * n];
+                auto out = nb::ndarray<nb::numpy, float>(
+                    data,
+                    shape.size(),
+                    shape.data(),
+                    nb::capsule(data, [](void* p) noexcept {
+                        delete[] static_cast<float*>(p);
+                    }));
+                for (auto d :
+                     {vshogi::DIR_NW,
+                      vshogi::DIR_NE,
+                      vshogi::DIR_SW,
+                      vshogi::DIR_SE}) {
+                    Game::attention_matrix(
+                        &data[(static_cast<int>(d) / 2) * n * n], {d});
+                }
+                Game::attention_matrix(
+                    &data[4 * n * n],
                     {vshogi::DIR_NW,
                      vshogi::DIR_NE,
                      vshogi::DIR_SW,

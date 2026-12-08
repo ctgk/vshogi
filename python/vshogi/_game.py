@@ -173,6 +173,25 @@ class Game(abc.ABC):
         )
 
     @classmethod
+    def get_adjacent_attentions(cls) -> np.ndarray:
+        """Return adjacent attention matrix of the game.
+
+        Returns
+        -------
+        np.ndarray
+            Attention matrix whose size is (D, F, R, F, R) where F and R are
+            number of files and ranks respectively.
+            The matrix (A) has value 1 at (di, fi, ri, fj, rj) if (fi, ri)
+            square lies along adjacent (di) direction from (fj, rj) square,
+            otherwise 0.
+        """
+        return (
+            cls._get_backend_game_class()
+            .get_adjacent_attentions()
+            .reshape(-1, cls.files, cls.ranks, cls.files, cls.ranks)
+        )
+
+    @classmethod
     def get_diagonal_attention(cls) -> np.ndarray:
         """Return adjacent attention matrix of the game.
 
@@ -188,6 +207,25 @@ class Game(abc.ABC):
             cls._get_backend_game_class()
             .get_diagonal_attention()
             .reshape(cls.files, cls.ranks, cls.files, cls.ranks)
+        )
+
+    @classmethod
+    def get_diagonal_attentions(cls) -> np.ndarray:
+        """Return adjacent attention matrix of the game.
+
+        Returns
+        -------
+        np.ndarray
+            Attention matrix whose size is (D, F, R, F, R) where F and R are
+            number of files and ranks respectively.
+            The matrix (A) has value 1 at (di, fi, ri, fj, rj) if (fi, ri)
+            square lies along diagonal (di) direction from (fj, rj) square,
+            otherwise 0.
+        """
+        return (
+            cls._get_backend_game_class()
+            .get_diagonal_attentions()
+            .reshape(-1, cls.files, cls.ranks, cls.files, cls.ranks)
         )
 
     @property
