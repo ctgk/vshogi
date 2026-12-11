@@ -149,7 +149,7 @@ class Mcgs(Engine):
         for a in self._game.get_legal_moves():
             if a not in [t[0] for t in m_q_pairs]:
                 m_q_pairs.append((a, None))
-        m_q_pairs.sort(key=lambda t: t[1], reverse=True)
+        m_q_pairs.sort(key=lambda t: t[1] or -1.0, reverse=True)
         return {m: q for m, q in m_q_pairs}
 
     def get_visit_counts(self) -> dict[Move, int]:

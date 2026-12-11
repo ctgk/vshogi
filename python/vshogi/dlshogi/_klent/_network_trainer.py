@@ -91,23 +91,29 @@ class _NetworkTrainer(_AlphaZeroNetworkTrainer):
         data = {}
         for b in self._buffer._buffer:
             if b.sfen not in data:
-                data[b.sfen] = []
+                data[b.sfen] = {"value": [], "weight": 0.0}
             for _ in range(b.count):
                 data[b.sfen].append(
                     2 * np.nanmean(list(b.value01.values())) - 1
                 )
+            data[b.sfen]["weight"] += b.weight
         df_summary = pd.DataFrame(
             [
                 {
                     "sfen": sfen,
-                    "count": len(a),
-                    "value": np.nanmean(a),
-                    "stddev": np.nanstd(a),
+                    "count": len(a["value"]),
+                    "value": np.nanmean(a["value"]),
+                    "weight": a["weight"],
                 }
                 for sfen, a in data.items()
             ]
         )
-        print(df_summary.sort_values(by="count", ascending=False).head(n=10))
+        with pd.option_context(
+            'display.width', None, 'display.max_colwidth', None
+        ):
+            print(
+                df_summary.sort_values(by="count", ascending=False).head(n=10)
+            )
 
     def _read_kifu(self, path: str) -> list[Data]:
         df = read_kifu(

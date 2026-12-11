@@ -18,6 +18,7 @@ from tqdm import tqdm
 import vshogi as vs
 from vshogi.dlshogi import (
     read_kifu,
+    read_unselected,
     Data,
     PolicyValueFunction,
     PolicyValueNetwork,
@@ -183,7 +184,7 @@ class _NetworkTrainer:
                 self._loss["importance_decay"], 1.0
             ),
         )
-        return [
+        out = [
             Data(
                 sfen=row["sfen"],
                 policy=row["policy"],
@@ -193,6 +194,21 @@ class _NetworkTrainer:
             )
             for _, row in df.iterrows()
         ]
+        if os.path.exists(path.replace("kifu", "unselected")):
+            df_unselected = read_unselected(
+                path.replace("kifu", "unselected"),
+                df_kifu=df,
+            )
+            out += [
+                Data(
+                    sfen=row["sfen"],
+                    policy={},
+                    value01=row["value01"],
+                    weight=row["weight"],
+                )
+                for _, row in df_unselected.iterrows()
+            ]
+        return out
 
     def _add_data_from_kifu(self, kifu_path_pattern: str) -> None:
         kifu_dir = sorted(
@@ -215,16 +231,17 @@ class _NetworkTrainer:
         data = {}
         for b in self._buffer._buffer:
             if b.sfen not in data:
-                data[b.sfen] = []
+                data[b.sfen] = {"value": [], "weight": 0.0}
             for _ in range(b.count):
-                data[b.sfen].append(2 * b.value01 - 1)
+                data[b.sfen]["value"].append(2 * b.value01 - 1)
+            data[b.sfen]["weight"] += b.weight
         df_summary = pd.DataFrame(
             [
                 {
                     "sfen": sfen,
-                    "count": len(a),
-                    "value": np.mean(a),
-                    "stddev": np.std(a),
+                    "count": len(a["value"]),
+                    "value": np.mean(a["value"]),
+                    "weight": a["weight"],
                 }
                 for sfen, a in data.items()
             ]

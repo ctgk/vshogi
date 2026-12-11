@@ -1,6 +1,7 @@
 import contextlib
 import os
 import typing as tp
+import warnings
 from glob import glob
 
 import click as cl
@@ -29,6 +30,9 @@ class _SelfPlayWorker:
         self._n_jobs: int = kwargs["jobs"]
         self._job_size: int = kwargs["job_size"]
         self._timeout: int = kwargs["job_timeout"]
+        self._dump_unselected_threshold: float = kwargs[
+            "dump_unselected_threshold"
+        ]
 
     def __call__(
         self,
@@ -288,6 +292,9 @@ class _SelfPlayWorker:
         game = self._play_game(black, white, main, max_random_moves)
         with open(file_path, "w") as f:
             self._dump_game_log(f, game)
+        if 0.0 <= self._dump_unselected_threshold < 1.0:
+            with open(file_path.replace("kifu", "unselected"), "w") as f:
+                self._dump_unselected_log(f, game)
 
     def _play_game(
         self,
@@ -301,6 +308,7 @@ class _SelfPlayWorker:
         game: vs.Game = game_class()
         game.q_value_log = []
         game.policy_log = []
+        game.unselected_log = []
         num_random_moves = (
             np.random.choice(max_random_moves + 1)
             if np.isfinite(max_random_moves)
@@ -315,6 +323,7 @@ class _SelfPlayWorker:
                 break
             self._log_policy_value(main or player, game)
             move = self._select(player, game, num_random_moves)
+            self._log_unselected(main or player, game, move)
             game.apply(move)
             black.apply(move)
             if white is not black:
@@ -390,6 +399,42 @@ class _SelfPlayWorker:
         game.policy_log.append(policy)
         game.q_value_log.append(player.get_q_value())
 
+    def _log_unselected(
+        self,
+        player: vs.engine.AlphaZero,
+        game: vs.Game,
+        selected_move: vs.Move,
+    ) -> None:
+        visit_counts = player.get_visit_counts()
+        values = player.get_q_values()
+        log = {}
+        for move in values.keys():
+            if move == selected_move:
+                continue
+            if (move not in values) or (move not in visit_counts):
+                msg = (
+                    f"Move {move.to_sfen()} not found in the child nodes "
+                    f"of {type(player)} at {game.to_sfen()}"
+                )
+                warnings.warn(msg, UserWarning)
+                continue  # something wrong
+            max_visits = max(visit_counts.values())
+            if visit_counts[move] < max(
+                max_visits * self._dump_unselected_threshold, 10
+            ):
+                continue
+            value = values[move]
+            p_max = max(game.policy_log[-1].values())
+            p = game.policy_log[-1][move.to_sfen()]
+            log[move.to_sfen()] = {
+                "sfen": type(game)(game.to_sfen())
+                .apply(move)
+                .to_sfen(include_move_count=False),
+                "value": -value,
+                "weight": 0.01 * p / p_max,
+            }
+        game.unselected_log.append(log)
+
     @staticmethod
     def _dump_game_log(file_: tp.TextIO, game: vs.Game) -> None:
         r = str(game.result)
@@ -408,6 +453,22 @@ class _SelfPlayWorker:
                 lambda g, i: g.policy_log[i],
             ),
             names=('sfen', 'move', 'result', 'q_value', 'policy'),
+            file_=file_,
+        )
+
+    @staticmethod
+    def _dump_unselected_log(file_: tp.TextIO, game: vs.Game) -> None:
+        r = str(game.result)
+        if "ONGOING" in r:
+            raise ValueError("The game is still ongoing")
+        game.dump_log(
+            (
+                lambda g, i: g.get_sfen_at(i, include_move_count=False),
+                lambda g, i: (
+                    {} if i >= len(g.unselected_log) else g.unselected_log[i]
+                ),
+            ),
+            names=("sfen", "action_values"),
             file_=file_,
         )
 
@@ -494,6 +555,16 @@ class _SelfPlayWorker:
                 help=(
                     "Fraction of recent average game length used to set "
                     "random opening moves."
+                ),
+            ),
+            "dump-unselected-threshold": cl.option(
+                f"--{prefix}dump-unselected-threshold",
+                default=1.0,
+                show_default=True,
+                help=(
+                    "Relative visit threshold for dumping unselected moves: "
+                    "dump moves with at least max(10, max visits * threshold) "
+                    "visits; set outside [0, 1) to disable dumping."
                 ),
             ),
             "jobs": cl.option(
