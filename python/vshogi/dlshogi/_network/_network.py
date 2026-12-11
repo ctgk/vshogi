@@ -30,6 +30,7 @@ class PolicyValueNetwork(th.nn.Module):
         bottleneck_channels: int,
         num_backbone_blocks: int,
         *,
+        attention_groups: int = 8,
         feature_promotion_zone: bool = False,
         action_value_head: bool = False,
     ):
@@ -45,6 +46,8 @@ class PolicyValueNetwork(th.nn.Module):
             Number of feature-channel in bottleneck block.
         num_backbone_blocks : int
             Number of backbone blocks.
+        attention_groups : int
+            Number of attention groups.
         action_value_head : bool
             Use action value head if true, default is false.
         """
@@ -72,7 +75,7 @@ class PolicyValueNetwork(th.nn.Module):
                     hidden_channels,
                     bottleneck_channels,
                     attentions,
-                    attention_groups=8,
+                    attention_groups=attention_groups,
                 )
                 for _ in range(num_backbone_blocks)
             ],

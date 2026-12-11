@@ -125,6 +125,7 @@ class _NetworkTrainer:
             bottleneck_channels=self._network["bottlenecks"],
             num_backbone_blocks=self._network["blocks"],
             feature_promotion_zone=self._network["promotion_zone"],
+            attention_groups=self._network["attention_groups"],
         )
         optimizer = th.optim.AdamW(
             network.parameters(),
@@ -417,6 +418,12 @@ class _NetworkTrainer:
                     "Number of residual blocks in the backbone network. "
                     "Defaults: minishogi=3, judkins_shogi=4, shogi=8."
                 ),
+            ),
+            "network-attention-groups": cl.option(
+                f"--{prefix}network-attention-groups",
+                default=8,
+                show_default=True,
+                help="Number of attention groups in the network",
             ),
             "network-promotion-zone": cl.option(
                 f"--{prefix}network-promotion-zone",
