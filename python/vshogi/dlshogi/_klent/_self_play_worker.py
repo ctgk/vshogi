@@ -25,6 +25,7 @@ class _SelfPlayWorker(_AlphaZeroSelfPlayWorker):
                 "kldgain_threshold": 1e-4,
                 "dfpn_leaf": 0,
                 "simulations": 100,
+                "dump_unselected_threshold": 1.0,
             },
         )
         self._coeff_kl = kwargs["coeff_kl"]

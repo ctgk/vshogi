@@ -25,6 +25,7 @@ class _SelfPlayWorker(_AlphaZeroSelfPlayWorker):
         self._temperature: float = kwargs["temperature"]
         self._n_jobs: int = kwargs["jobs"]
         self._job_size: int = kwargs["job_size"]
+        self._dump_unselected_threshold: float = 1.0
 
     def _load_player(self, tflite_path: str | None) -> GumbelAlphaZero:
         return GumbelAlphaZero(

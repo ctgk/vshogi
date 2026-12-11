@@ -405,6 +405,8 @@ class _SelfPlayWorker:
         game: vs.Game,
         selected_move: vs.Move,
     ) -> None:
+        if not hasattr(player, "get_visit_counts"):
+            return
         visit_counts = player.get_visit_counts()
         values = player.get_q_values()
         log = {}
