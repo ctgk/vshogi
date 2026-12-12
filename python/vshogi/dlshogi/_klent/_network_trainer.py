@@ -93,7 +93,7 @@ class _NetworkTrainer(_AlphaZeroNetworkTrainer):
             if b.sfen not in data:
                 data[b.sfen] = {"value": [], "weight": 0.0}
             for _ in range(b.count):
-                data[b.sfen].append(
+                data[b.sfen]["value"].append(
                     2 * np.nanmean(list(b.value01.values())) - 1
                 )
             data[b.sfen]["weight"] += b.weight
