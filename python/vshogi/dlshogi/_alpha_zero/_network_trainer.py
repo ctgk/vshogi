@@ -63,6 +63,7 @@ class _NetworkTrainer:
             feature_promotion_zone=kwargs["network_promotion_zone"],
         )
         self._min_dataset_size = kwargs["min_dataset_size"]
+        self._keep_previous_end_games = kwargs["keep_previous_end_games"]
 
     def __call__(
         self,
@@ -219,8 +220,15 @@ class _NetworkTrainer:
                 kifu_dir, kifu_path_pattern.split("/")[-1] + ".loaded"
             )
         ):
-            print("Removing data from previous policy")
-            self._buffer._buffer = []
+            print("Removing data from previous policy", end="\r")
+            if self._keep_previous_end_games:
+                self._buffer._buffer = [
+                    d
+                    for d in self._buffer._buffer
+                    if (np.abs(d.value01 - 0.5) > 0.49) and (d.policy == {})
+                ]
+            else:
+                self._buffer._buffer = []
         kifu_list = glob(kifu_dir + "/" + kifu_path_pattern.split("/")[-1])
         new_data = self._read_kifu_list(kifu_list)
         for d in new_data:
@@ -556,6 +564,16 @@ class _NetworkTrainer:
                 default=True,
                 show_default=True,
                 help="",
+            ),
+            "keep-previous-end-games": cl.option(
+                f"--{prefix}keep-previous-end-games",
+                default=False,
+                type=cl.BOOL,
+                show_default=True,
+                help=(
+                    "Keep terminal end-game samples from the previous policy "
+                    "when loading a new policy's kifu data."
+                ),
             ),
         }
         return options
