@@ -1,6 +1,5 @@
 import io
 import os
-import tempfile
 import typing as tp
 import warnings
 from collections.abc import Callable
@@ -13,7 +12,6 @@ import click as cl
 import numpy as np
 import pandas as pd
 import torch as th
-from tqdm import tqdm
 
 import vshogi as vs
 from vshogi.dlshogi import (
@@ -45,11 +43,6 @@ class _NetworkTrainer:
             k.removeprefix("loss_"): v
             for k, v in kwargs.items()
             if k.startswith("loss_")
-        }
-        self._validation = {
-            k.removeprefix("validation_"): v
-            for k, v in kwargs.items()
-            if k.startswith("validation_")
         }
 
         if "beta2" not in self._optimization:
@@ -105,18 +98,8 @@ class _NetworkTrainer:
         )
         self._train(network, optimizer, model_path)
         edge_model = self._to_edge_model(network)
-        with tempfile.TemporaryDirectory(delete=True) as temp_dir:
-            file_path = os.path.join(temp_dir, model_path.split("/")[-1])
-            with redirect_stdout(io.StringIO()):
-                edge_model.export(file_path)
-            player_curr = _NetworkTrainer._engine(file_path)
-        player_prev = _NetworkTrainer._engine(
-            prev_model_path.replace('.pth', '.tflite'),
-        )
-        winner = self._play_games(player_curr, player_prev)
-        if player_curr.name == winner:
-            with redirect_stdout(io.StringIO()):
-                edge_model.export(model_path.replace('.pth', '.tflite'))
+        with redirect_stdout(io.StringIO()):
+            edge_model.export(model_path.replace('.pth', '.tflite'))
 
     def _network_and_optimizer(
         self, candidate_path: list = []
@@ -328,49 +311,6 @@ class _NetworkTrainer:
             warnings.warn(msg)
             return vs.engine.AlphaZero(name=f"{name}_not_found")
 
-    def _play_games(
-        self,
-        player_curr: vs.engine.Engine,
-        player_prev: vs.engine.Engine,
-    ) -> str:
-        record_curr = vs.Record()
-        num_play = 40
-        win_threshold = num_play * self._validation["threshold"]
-        loss_threshold = num_play * (1 - self._validation["threshold"])
-        pbar = tqdm(range(num_play), ncols=100)
-        for n in pbar:
-            if (record_curr.score() >= win_threshold) or (
-                (~record_curr).score() > loss_threshold
-            ):
-                break
-            if n % 2 == 0:
-                result = vs.play_game(
-                    self._game_class(),
-                    player_curr,
-                    player_prev,
-                    draw_on_max_moves=True,
-                ).result
-                record_curr += vs.Record.from_black_result(result)
-            else:
-                result = vs.play_game(
-                    self._game_class(),
-                    player_prev,
-                    player_curr,
-                    draw_on_max_moves=True,
-                ).result
-                record_curr += vs.Record.from_white_result(result)
-            pbar.set_description(
-                f'{player_curr.name} vs {player_prev.name} '
-                f'= {record_curr.wdl()}'
-            )
-        winner = (
-            player_curr.name
-            if record_curr.score() >= win_threshold
-            else player_prev.name
-        )
-        print(f"{player_curr.name} vs {player_prev.name}: Winner {winner}")
-        return winner
-
     @classmethod
     def wrap_options(cls, prefix: str = "") -> Callable:
         if prefix and (not prefix.endswith("-")):
@@ -535,11 +475,6 @@ class _NetworkTrainer:
                 default=0.1,
                 show_default=True,
                 help="Coefficient for policy entropy regularization.",
-            ),
-            "validation-threshold": cl.option(
-                f"--{prefix}validation-threshold",
-                default=0.55,
-                show_default=True,
             ),
             "max-dataset-size": cl.option(
                 f"--{prefix}max-dataset-size",
