@@ -34,7 +34,42 @@ class Data:
         if self.sfen.count(' ') == 3:
             self.sfen = ' '.join(self.sfen.split(' ')[:3])
 
-    def merge(self, other: "Data") -> "Data":
+    def merge(
+        self,
+        other: "Data",
+        *,
+        max_weights: float = 10.0,
+    ) -> "Data":
+        """Merge another training datum for the same game position.
+
+        Policy values are combined by sample count and normalized. Scalar value
+        estimates are combined by weight, and move-specific value estimates are
+        combined by weight for each move. The resulting weight is capped at
+        ``max_weights``.
+
+        Parameters
+        ----------
+        other : Data
+            Training datum to merge with this datum.
+        max_weights : float, optional
+            Maximum weight assigned to the merged datum, by default 10.0.
+            This parameter helps preventing infinitely growing weights on
+            especially early phase of the games while creating a training
+            dataset.
+
+        Returns
+        -------
+        Data
+            A new datum containing the combined policy, value estimate, weight,
+            malignancy, and sample count.
+
+        Raises
+        ------
+        TypeError
+            If ``other`` is not a :class:`Data` instance.
+        ValueError
+            If ``other`` has a different SFEN position.
+        """
         if not isinstance(other, Data):
             raise TypeError(f"Cannot merge Data with {type(other)} type.")
         if self.sfen != other.sfen:
@@ -70,7 +105,7 @@ class Data:
                     | set(other.value01.keys())
                 }
             ),
-            weight=total_weight,
+            weight=min(total_weight, max_weights),
             malignancy=self.malignancy,
             count=total_count,
         )
