@@ -99,7 +99,10 @@ def _scale_grad(x: th.Tensor, s):
     return x * s + (1 - s) * x.detach()
 
 
-def _training_loop(model, dataset, optimizer, epochs, loss_fn_and_backprop):
+def _training_loop(
+    model, dataset, optimizer, epochs, loss_fn_and_backprop
+) -> list[float]:
+    loss_history = []
     model.train()
     device = next(model.parameters()).device
     for e in range(1, epochs + 1):
@@ -117,10 +120,12 @@ def _training_loop(model, dataset, optimizer, epochs, loss_fn_and_backprop):
             loss_value_mean = ((i - 1) * loss_value_mean + loss_value) / i
             loss_mean = ((i - 1) * loss_mean + loss) / i
             pbar.set_description(
-                f'Epoch {e:2}/{epochs}, loss={loss_mean:f}, '
-                f'loss_policy={loss_policy_mean:f}, '
-                f'loss_value={loss_value_mean:f}',
+                f'Epoch {e:2}/{epochs}, Loss={loss_mean:f}, '
+                f'L_policy={loss_policy_mean:f}, '
+                f'L_value={loss_value_mean:f}',
             )
+        loss_history.append(loss_mean)
+    return loss_history
 
 
 def train(
@@ -130,7 +135,7 @@ def train(
     epochs: int,
     coeff_policy_loss: float = 0.1,
     coeff_entropy_regularization: tp.Optional[float] = None,
-) -> None:
+) -> list[float]:
     """Train a model given dataset.
 
     Parameters
@@ -148,6 +153,11 @@ def train(
         `total_loss = value_loss + coeff_policy_loss * policy_loss`.
     coeff_entropy_regularization : float, optional
         Coefficient of entropy regularization
+
+    Returns
+    -------
+    list[float]
+        History of loss values in each epoch.
     """
 
     def compute_losses_and_backward(x, y_policy, y_value, w):
@@ -183,7 +193,7 @@ def train(
         loss = loss.item()
         return loss, loss_policy, loss_value
 
-    _training_loop(
+    return _training_loop(
         model,
         dataset,
         optimizer,

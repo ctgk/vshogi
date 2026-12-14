@@ -57,6 +57,7 @@ class _NetworkTrainer:
         )
         self._min_dataset_size = kwargs["min_dataset_size"]
         self._keep_previous_end_games = kwargs["keep_previous_end_games"]
+        self._reset_rate = kwargs["reset_rate"]
 
     def __call__(
         self,
@@ -96,7 +97,12 @@ class _NetworkTrainer:
         network, optimizer = self._network_and_optimizer(
             candidate_path=[model_path, prev_model_path]
         )
-        self._train(network, optimizer, model_path)
+        loss_history = self._train(network, optimizer, model_path)
+        if loss_history[0] * (1 + self._reset_rate) < loss_history[-1]:
+            print("Resetting network weights")
+            self._add_data_from_kifu(kifu_path_pattern)
+            network, optimizer = self._network_and_optimizer()
+            self._train(network, optimizer, model_path)
         edge_model = self._to_edge_model(network)
         with redirect_stdout(io.StringIO()):
             edge_model.export(model_path.replace('.pth', '.tflite'))
@@ -252,7 +258,7 @@ class _NetworkTrainer:
         network: th.nn.Module,
         optimizer: th.optim.Optimizer,
         path: str,
-    ) -> None:
+    ) -> list[float]:
         self._print_dataset()
         print(f"Start training: {path}")
         device = th.device(self._device)
@@ -267,7 +273,7 @@ class _NetworkTrainer:
             shuffle=True,
             drop_last=True,
         )
-        vs.dlshogi.train(
+        loss_history = vs.dlshogi.train(
             network,
             dataloader,
             optimizer,
@@ -282,6 +288,7 @@ class _NetworkTrainer:
             "optimizer": optimizer.state_dict(),
         }
         th.save(state, path)
+        return loss_history
 
     def _to_edge_model(self, network: th.nn.Module) -> tp.Any:
         sample_inputs = th.randn(
@@ -508,6 +515,17 @@ class _NetworkTrainer:
                 help=(
                     "Keep terminal end-game samples from the previous policy "
                     "when loading a new policy's kifu data."
+                ),
+            ),
+            "reset-rate": cl.option(
+                f"--{prefix}reset-rate",
+                default=0.0,
+                type=float,
+                show_default=True,
+                help=(
+                    "Reset training from the new policy and reload kifu data "
+                    "when the final training loss exceeds the initial loss "
+                    "by this fraction."
                 ),
             ),
         }
