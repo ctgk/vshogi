@@ -100,7 +100,9 @@ class _NetworkTrainer:
             candidate_path=[model_path, prev_model_path]
         )
         loss_history = self._train(network, optimizer, model_path)
-        if loss_history[0] * (1 + self._reset_rate) < loss_history[-1]:
+        if len(loss_history) > 1 and (
+            loss_history[0] * (1 + self._reset_rate) < loss_history[-1]
+        ):
             print("Resetting network weights")
             self._add_data_from_kifu(kifu_path_pattern)
             network, optimizer = self._network_and_optimizer()

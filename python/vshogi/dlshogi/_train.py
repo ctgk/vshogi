@@ -207,7 +207,7 @@ def train_klent(
     dataset: th.utils.data.DataLoader,
     optimizer: th.optim.Optimizer,
     epochs: int,
-) -> None:
+) -> list[float]:
     """Train a model given dataset using KLENT.
 
     Notes
@@ -224,6 +224,11 @@ def train_klent(
         Optimizer to update parameters in the model.
     epochs : int
         Number of epochs to train
+
+    Returns
+    -------
+    list[float]
+        History of loss values in each epoch
     """
 
     def loss_fn_and_backprop(x, y_policy, y_value, w):
@@ -240,4 +245,6 @@ def train_klent(
         return loss.item(), loss_policy.item(), loss_value.item()
 
     assert isinstance(dataset, th.utils.data.DataLoader), type(dataset)
-    _training_loop(model, dataset, optimizer, epochs, loss_fn_and_backprop)
+    return _training_loop(
+        model, dataset, optimizer, epochs, loss_fn_and_backprop
+    )
