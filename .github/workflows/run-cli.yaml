@@ -37,7 +37,7 @@ jobs:
       run: |
         python -m vshogi $ALGORITHM cycler $VARIANT \
         --cycles 3 --play-num-games $NUM_GAMES \
-        --train-network-blocks 3 --train-validation-threshold 0.01 \
+        --train-network-blocks 3 --play-validation-threshold 0.0 \
         --train-optimization-epochs $EPOCHS
     - name: Evaluate model
       env:
