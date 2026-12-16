@@ -61,8 +61,8 @@ class PolicyValueNetwork(th.nn.Module):
             (
                 np.eye(shape[0] * shape[1]).reshape(1, *shape, *shape),
                 game_class.get_local_attentions(),
-                game_class.get_adjacent_attention()[None, ...],
-                game_class.get_diagonal_attention()[None, ...],
+                game_class.get_adjacent_attentions()[:4, ...],
+                game_class.get_diagonal_attentions()[:4, ...],
             ),
             axis=0,
         )
