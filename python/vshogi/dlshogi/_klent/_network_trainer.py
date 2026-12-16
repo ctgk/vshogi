@@ -57,7 +57,7 @@ class _NetworkTrainer(_AlphaZeroNetworkTrainer):
         network: th.nn.Module,
         optimizer: th.optim.Optimizer,
         path: str,
-    ) -> None:
+    ) -> list[float]:
         self._print_dataset()
         print(f"Start training: {path}")
         device = th.device(self._device)
@@ -72,7 +72,7 @@ class _NetworkTrainer(_AlphaZeroNetworkTrainer):
             shuffle=True,
             drop_last=True,
         )
-        train_klent(
+        loss_history = train_klent(
             network,
             dataloader,
             optimizer,
@@ -85,6 +85,7 @@ class _NetworkTrainer(_AlphaZeroNetworkTrainer):
             "optimizer": optimizer.state_dict(),
         }
         th.save(state, path)
+        return loss_history
 
     def _print_dataset(self) -> None:
         print(f"Dataset Length = {len(self._buffer)}")
