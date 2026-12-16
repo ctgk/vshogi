@@ -149,8 +149,9 @@ def train(
     epochs : int
         Number of epochs to train
     coeff_policy_loss : float, optional
-        Coefficient of policy loss, by default 0.1.
-        `total_loss = value_loss + coeff_policy_loss * policy_loss`.
+        Coefficient of policy loss, `alpha`, by default 0.1.
+        Total loss for back-propagation is
+        `total_loss = (1 - alpha) * value_loss + alpha * policy_loss`.
     coeff_entropy_regularization : float, optional
         Coefficient of entropy regularization
 
@@ -184,7 +185,9 @@ def train(
         )
 
         loss_policy = _scale_grad(th.mean(loss_policy_each), coeff_policy_loss)
-        loss_value = th.mean(loss_value_each)
+        loss_value = _scale_grad(
+            th.mean(loss_value_each), 1.0 - coeff_policy_loss
+        )
         loss = loss_policy + loss_value
         loss.backward()
 
