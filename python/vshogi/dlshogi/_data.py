@@ -1,5 +1,7 @@
 from dataclasses import dataclass
 
+import numpy as np
+
 from vshogi._move import Move
 
 
@@ -33,25 +35,26 @@ class Data:
     def __post_init__(self):
         if self.sfen.count(' ') == 3:
             self.sfen = ' '.join(self.sfen.split(' ')[:3])
+        self._max_of_weights: float = self.weight
 
     def merge(
         self,
         other: "Data",
         *,
-        max_weights: float = 10.0,
+        max_weight: float = np.inf,
     ) -> "Data":
         """Merge another training datum for the same game position.
 
         Policy values are combined by sample count and normalized. Scalar value
         estimates are combined by weight, and move-specific value estimates are
         combined by weight for each move. The resulting weight is capped at
-        ``max_weights``.
+        ``max_weight``.
 
         Parameters
         ----------
         other : Data
             Training datum to merge with this datum.
-        max_weights : float, optional
+        max_weight : float, optional
             Maximum weight assigned to the merged datum, by default 10.0.
             This parameter helps preventing infinitely growing weights on
             especially early phase of the games while creating a training
@@ -77,7 +80,7 @@ class Data:
         assert self.count == 1
         total_count = self.count + other.count
         total_weight = self.weight + other.weight
-        return Data(
+        out = Data(
             sfen=self.sfen,
             policy=self._normalize(
                 {
@@ -105,10 +108,12 @@ class Data:
                     | set(other.value01.keys())
                 }
             ),
-            weight=min(total_weight, max_weights),
+            weight=min(total_weight, max_weight),
             malignancy=self.malignancy,
             count=total_count,
         )
+        out._max_of_weights = max(self._max_of_weights, other._max_of_weights)
+        return out
 
     @staticmethod
     def _normalize(d: dict) -> dict:

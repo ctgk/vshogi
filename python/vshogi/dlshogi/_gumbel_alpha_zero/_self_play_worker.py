@@ -124,6 +124,7 @@ class _SelfPlayWorker(_AlphaZeroSelfPlayWorker):
             ),
             "temperature": az_options["temperature"],
             "random-rate": az_options["random-rate"],
+            "validation-threshold": az_options["validation-threshold"],
             "jobs": az_options["jobs"],
             "job-size": az_options["job-size"],
             "job-timeout": az_options["job-timeout"],

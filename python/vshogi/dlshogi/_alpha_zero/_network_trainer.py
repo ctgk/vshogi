@@ -53,6 +53,8 @@ class _NetworkTrainer:
         self._buffer = ReplayBuffer(
             buffer_size=kwargs["max_dataset_size"] // 2,
             dedupe=kwargs["dedupe_dataset"],
+            reduce_weight_by=kwargs["loss_importance_reduction"],
+            max_weight=kwargs["loss_maximum_importance"],
             feature_promotion_zone=kwargs["network_promotion_zone"],
         )
         self._min_dataset_size = kwargs["min_dataset_size"]
@@ -156,7 +158,8 @@ class _NetworkTrainer:
                 break
             try:
                 out = self._read_kifu(kifu_path)
-            except Exception:
+            except Exception as e:
+                warnings.warn(f"Failed to read {kifu_path}, because {e}")
                 out = None
             if out is not None:
                 new_data.extend(out)
@@ -170,9 +173,10 @@ class _NetworkTrainer:
             lambda_=self._loss["lambda"],
             discount_factor=self._loss["discount_factor"],
             follow_any_path=(self._loss["backup_path"] == "any"),
-            importance_decay={"off": 1.0, "policy": "policy"}.get(
-                self._loss["importance_decay"], 1.0
+            importance_decay={"off": 1.0}.get(
+                self._loss["importance_decay"], self._loss["importance_decay"]
             ),
+            min_weight=self._loss["minimum_importance"],
         )
         out = [
             Data(
@@ -231,7 +235,12 @@ class _NetworkTrainer:
                 data[b.sfen] = {"value": [], "weight": 0.0}
             for _ in range(b.count):
                 data[b.sfen]["value"].append(2 * b.value01 - 1)
-            data[b.sfen]["weight"] += b.weight
+            data[b.sfen]["weight"] += (
+                b.weight
+                if self._loss["importance_reduction"] == "sum"
+                else b._max_of_weights
+            )
+
         df_summary = pd.DataFrame(
             [
                 {
@@ -451,8 +460,8 @@ class _NetworkTrainer:
             ),
             "loss-importance-decay": cl.option(
                 f"--{prefix}loss-importance-decay",
-                default="policy",
-                type=cl.Choice(["off", "policy"]),
+                default="policy^0.5",
+                type=cl.Choice(["off", "policy", "policy^2", "policy^0.5"]),
                 show_default=True,
                 help=(
                     "Controls position importance. 'off' leaves all positions "
@@ -461,6 +470,27 @@ class _NetworkTrainer:
                     "from that position to the end of the game, normalized "
                     "by each position's policy maximum."
                 ),
+            ),
+            "loss-maximum-importance": cl.option(
+                f"--{prefix}loss-maximum-importance",
+                default=10.0,
+                type=float,
+                show_default=True,
+                help="",
+            ),
+            "loss-minimum-importance": cl.option(
+                f"--{prefix}loss-minimum-importance",
+                default=0.01,
+                type=float,
+                show_default=True,
+                help="",
+            ),
+            "loss-importance_reduction": cl.option(
+                f"--{prefix}loss-importance-reduction",
+                default="sum",
+                type=cl.Choice(["sum", "max"]),
+                show_default=True,
+                help="",
             ),
             "loss-backup": cl.option(
                 f"--{prefix}loss-backup-path",

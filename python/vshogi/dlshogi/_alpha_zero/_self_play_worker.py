@@ -569,6 +569,15 @@ class _SelfPlayWorker:
                     "visits; set outside [0, 1) to disable dumping."
                 ),
             ),
+            "validation-threshold": cl.option(
+                f"--{prefix}validation-threshold",
+                default=0.55,
+                show_default=True,
+                help=(
+                    "Minimum average score against previous models required "
+                    "to accept a newly trained model."
+                ),
+            ),
             "jobs": cl.option(
                 f"--{prefix}jobs",
                 default=1,

@@ -1,3 +1,5 @@
+from typing import Literal
+
 import numpy as np
 import torch as th
 
@@ -28,6 +30,8 @@ class ReplayBuffer(th.utils.data.Dataset):
         buffer_size: int = 100000,
         *,
         dedupe: bool = False,
+        reduce_weight_by: Literal["sum", "max"] = "sum",
+        max_weight: float = np.inf,
         feature_promotion_zone: bool = False,
     ):
         """Initialize dataset class.
@@ -41,6 +45,8 @@ class ReplayBuffer(th.utils.data.Dataset):
         self._buffer: list[Data] = []
         self._buffer_size = buffer_size
         self._dedupe = dedupe
+        self._reduce_weight_by = reduce_weight_by
+        self._max_weight = max_weight
         self._feature_promotion_zone = feature_promotion_zone
         self._game_variant: type[Game] | None = None
 
@@ -64,7 +70,7 @@ class ReplayBuffer(th.utils.data.Dataset):
             self._buffer.append(data)
         else:
             self._buffer.remove(old)
-            self._buffer.append(data.merge(old))
+            self._buffer.append(data.merge(old, max_weight=self._max_weight))
         if self._game_variant is None:
             self._game_variant = _infer_game_variant(data.sfen)
         while len(self._buffer) > self._buffer_size:
@@ -132,5 +138,8 @@ class ReplayBuffer(th.utils.data.Dataset):
                 value01.ravel()[m._to_dlshogi_policy_index(g.turn)] = v
         else:
             value01 = np.array([np.float32(self._buffer[ii].value01)])
-        w = np.array(np.float32(self._buffer[ii].weight))
+        if self._reduce_weight_by == "sum":
+            w = np.array(np.float32(self._buffer[ii].weight))
+        else:
+            w = np.array(np.float32(self._buffer[ii]._max_of_weights))
         return x.squeeze(), policy.squeeze(), value01, w

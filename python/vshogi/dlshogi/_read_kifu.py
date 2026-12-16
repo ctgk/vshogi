@@ -11,7 +11,8 @@ def read_kifu(
     *,
     lambda_: float = 0.0,
     discount_factor: float = 1.0,
-    importance_decay: float | Literal["policy"] = 1.0,
+    importance_decay: float | Literal["policy"] | Literal["policy^2"] = 1.0,
+    min_weight: float = 1e-2,
     result_backup_rate: float = 1.0,
     tail_fraction: float | None = None,
     follow_any_path: bool = True,
@@ -65,7 +66,7 @@ def read_kifu(
         return df
     df["move"] = df["move"].apply(lambda s: move_class(s))
     df['policy'] = _preprocess_policy(df, move_class)
-    df['weight'] = _compute_weight(df, importance_decay)
+    df['weight'] = _compute_weight(df, importance_decay, min_weight)
     df['z_weight'] = _compute_z_weight(
         df,
         result_backup_rate,
@@ -173,17 +174,26 @@ def _compute_z_weight(
 def _compute_weight(
     df: pd.DataFrame,
     importance_decay: float | Literal["policy"],
+    min_weight: float,
 ) -> np.ndarray:
-    if importance_decay == "policy":
+    if "policy" in str(importance_decay):
         weights = df.apply(
             lambda row: (
-                row["policy"].get(row["move"], 1.0)
-                / max(row["policy"].values(), default=1.0)
+                (
+                    row["policy"].get(row["move"], 0.01)
+                    / max(row["policy"].values(), default=1.0)
+                )
+                if importance_decay == "policy"
+                else np.power(
+                    row["policy"].get(row["move"], 0.01)
+                    / max(row["policy"].values(), default=1.0),
+                    float(importance_decay.split("^")[1]),
+                )
             ),
             axis=1,
         ).values
         weights = np.cumprod(weights[::-1])[::-1]
-        return np.maximum(weights, 0.01)
+        return np.maximum(weights, min_weight)
     dq = (df['q_value'].values[:-2] - df['q_value'].values[2:]).tolist() + [
         0.0,
         0.0,
@@ -194,7 +204,7 @@ def _compute_weight(
             importance_decay,
             np.maximum(np.cumsum(large_dq[::-1]) - 2, 0),
         )[::-1],
-        0.1,
+        min_weight,
     )
 
 

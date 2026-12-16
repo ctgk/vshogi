@@ -115,7 +115,7 @@ def _cycle_selfplay_and_train(worker_type: type, trainer_type: type, **kwargs):
             )
             if os.path.exists(tflite_path.format(ii)):
                 score, others = worker.validate(tflite_path.format(ii))
-                threshold = 0.6
+                threshold = kwargs["play_validation_threshold"]
                 msg = (
                     f"Average score of model_{ii:04d} is {score}, where "
                     f"threshold is {threshold}"
@@ -187,12 +187,13 @@ def _selfplay(worker_type, **kwargs):
                     if (value := kwargs.get(key)) is not None:
                         setattr(worker, key, value)
                 score, others = worker.validate(tflite_path.format(ii + 1))
+                threshold = kwargs["validation_threshold"]
                 msg = (
                     f"Average score of model_{ii + 1:04d} is {score}, where "
-                    f"threshold is 0.6"
+                    f"threshold is {threshold}"
                 )
                 print(msg)
-                if score > 0.6:
+                if score > threshold:
                     break
                 others = [o for o in others if o != tflite_path.format(ii)]
                 for key in ("simulations", "kldgain_threshold"):
