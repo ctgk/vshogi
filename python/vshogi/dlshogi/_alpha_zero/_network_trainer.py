@@ -53,7 +53,7 @@ class _NetworkTrainer:
         self._buffer = ReplayBuffer(
             buffer_size=kwargs["max_dataset_size"] // 2,
             dedupe=kwargs["dedupe_dataset"],
-            reduce_weight_by=kwargs["loss_importance_reduction"],
+            weight=kwargs["loss_importance_weight"],
             max_weight=kwargs["loss_maximum_importance"],
             feature_promotion_zone=kwargs["network_promotion_zone"],
         )
@@ -230,9 +230,9 @@ class _NetworkTrainer:
             for _ in range(b.count):
                 data[b.sfen]["value"].append(2 * b.value01 - 1)
             data[b.sfen]["weight"] += (
-                b.weight
-                if self._loss["importance_reduction"] == "sum"
-                else b._max_of_weights
+                b._max_of_weights
+                if self._loss["importance_weight"] == "max"
+                else b.weight
             )
 
         df_summary = pd.DataFrame(
@@ -479,10 +479,10 @@ class _NetworkTrainer:
                 show_default=True,
                 help="",
             ),
-            "loss-importance_reduction": cl.option(
-                f"--{prefix}loss-importance-reduction",
+            "loss-importance_weight": cl.option(
+                f"--{prefix}loss-importance-weight",
                 default="sum",
-                type=cl.Choice(["sum", "max"]),
+                type=cl.Choice(["sum", "max", "uniform"]),
                 show_default=True,
                 help="",
             ),

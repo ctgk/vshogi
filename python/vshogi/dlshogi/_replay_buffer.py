@@ -30,7 +30,7 @@ class ReplayBuffer(th.utils.data.Dataset):
         buffer_size: int = 100000,
         *,
         dedupe: bool = False,
-        reduce_weight_by: Literal["sum", "max"] = "sum",
+        weight: Literal["sum", "max", "uniform"] = "sum",
         max_weight: float = np.inf,
         feature_promotion_zone: bool = False,
     ):
@@ -45,7 +45,7 @@ class ReplayBuffer(th.utils.data.Dataset):
         self._buffer: list[Data] = []
         self._buffer_size = buffer_size
         self._dedupe = dedupe
-        self._reduce_weight_by = reduce_weight_by
+        self._weight = weight
         self._max_weight = max_weight
         self._feature_promotion_zone = feature_promotion_zone
         self._game_variant: type[Game] | None = None
@@ -138,8 +138,10 @@ class ReplayBuffer(th.utils.data.Dataset):
                 value01.ravel()[m._to_dlshogi_policy_index(g.turn)] = v
         else:
             value01 = np.array([np.float32(self._buffer[ii].value01)])
-        if self._reduce_weight_by == "sum":
+        if self._weight == "sum":
             w = np.array(np.float32(self._buffer[ii].weight))
-        else:
+        elif self._weight == "max":
             w = np.array(np.float32(self._buffer[ii]._max_of_weights))
+        else:
+            w = np.array(np.float32(1))
         return x.squeeze(), policy.squeeze(), value01, w
