@@ -86,30 +86,22 @@ class _NetworkTrainer:
             sleep(10)
             return
         self._add_data_from_kifu(kifu_path_pattern)
-        if len(self._buffer) < self._min_dataset_size:
-            print(
-                f"Dataset size (={len(self._buffer)}) is smaller than "
-                f"minimum required size (={self._min_dataset_size}).",
-                end="\r",
-            )
-            sleep(10)
-            return
-
         print()
         network, optimizer = self._network_and_optimizer(
             candidate_path=[model_path, prev_model_path]
         )
         loss_history = self._train(network, optimizer, model_path)
-        if len(loss_history) > 1 and (
-            loss_history[0] * (1 + self._reset_rate) < loss_history[-1]
-        ):
-            print("Resetting network weights")
-            self._add_data_from_kifu(kifu_path_pattern)
-            network, optimizer = self._network_and_optimizer()
-            self._train(network, optimizer, model_path)
-        edge_model = self._to_edge_model(network)
-        with redirect_stdout(io.StringIO()):
-            edge_model.export(model_path.replace('.pth', '.tflite'))
+        if len(self._buffer) > self._min_dataset_size:
+            if (len(loss_history) > 1) and (
+                loss_history[0] * (1 + self._reset_rate) < loss_history[-1]
+            ):
+                print("Resetting network weights")
+                self._add_data_from_kifu(kifu_path_pattern)
+                network, optimizer = self._network_and_optimizer()
+                self._train(network, optimizer, model_path)
+            edge_model = self._to_edge_model(network)
+            with redirect_stdout(io.StringIO()):
+                edge_model.export(model_path.replace('.pth', '.tflite'))
 
     def _network_and_optimizer(
         self, candidate_path: list = []
