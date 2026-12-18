@@ -166,10 +166,6 @@ def _selfplay(worker_type, **kwargs):
         max_random_moves = _compute_random_moves(
             kwargs['random_rate'], f'datasets/dataset_{ii:04d}'
         )
-        for key in ("simulations", "kldgain_threshold"):
-            if (value := kwargs.get(key)) is not None:
-                setattr(worker, key, value)
-                print(f"{key}={getattr(worker, key)}")
         if others is None:
             if ii == 0:
                 others = []
@@ -183,9 +179,6 @@ def _selfplay(worker_type, **kwargs):
                 max_random_moves=max_random_moves,
             )
             if os.path.exists(tflite_path.format(ii + 1)):
-                for key in ("simulations", "kldgain_threshold"):
-                    if (value := kwargs.get(key)) is not None:
-                        setattr(worker, key, value)
                 score, others = worker.validate(tflite_path.format(ii + 1))
                 threshold = kwargs["validation_threshold"]
                 msg = (
@@ -196,9 +189,6 @@ def _selfplay(worker_type, **kwargs):
                 if score > threshold:
                     break
                 others = [o for o in others if o != tflite_path.format(ii)]
-                for key in ("simulations", "kldgain_threshold"):
-                    if (value := kwargs.get(key)) is not None:
-                        setattr(worker, key, locals()[key])
                 os.remove(tflite_path.format(ii + 1))
 
 
