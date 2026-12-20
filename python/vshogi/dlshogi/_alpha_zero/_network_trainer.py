@@ -481,7 +481,7 @@ class _NetworkTrainer:
             ),
             "loss-importance_weight": cl.option(
                 f"--{prefix}loss-importance-weight",
-                default="sum",
+                default="uniform",
                 type=cl.Choice(["sum", "max", "uniform"]),
                 show_default=True,
                 help="",
