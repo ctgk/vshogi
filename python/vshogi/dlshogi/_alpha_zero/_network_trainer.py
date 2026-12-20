@@ -5,7 +5,7 @@ import warnings
 from collections.abc import Callable
 from contextlib import redirect_stdout
 from glob import glob
-from time import sleep, time
+from time import time
 
 import litert_torch
 import click as cl
@@ -82,16 +82,15 @@ class _NetworkTrainer:
             kifu_path_pattern.replace("*", f"{index:04d}", 1).split("/")[:-1]
         )
         if not os.path.isdir(kifu_dir):
-            print(f"{kifu_dir} not found", end="\r")
-            sleep(10)
-            return
+            print(f"{kifu_dir} still not found")
         self._add_data_from_kifu(kifu_path_pattern)
-        print()
         network, optimizer = self._network_and_optimizer(
             candidate_path=[model_path, prev_model_path]
         )
         loss_history = self._train(network, optimizer, model_path)
-        if len(self._buffer) > self._min_dataset_size:
+        if os.path.isdir(kifu_dir) and (
+            len(self._buffer) > self._min_dataset_size
+        ):
             if (len(loss_history) > 1) and (
                 loss_history[0] * (1 + self._reset_rate) < loss_history[-1]
             ):
