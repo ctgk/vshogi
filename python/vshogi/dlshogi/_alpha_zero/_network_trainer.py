@@ -5,7 +5,7 @@ import warnings
 from collections.abc import Callable
 from contextlib import redirect_stdout
 from glob import glob
-from time import time
+from time import sleep, time
 
 import litert_torch
 import click as cl
@@ -83,7 +83,14 @@ class _NetworkTrainer:
         )
         if not os.path.isdir(kifu_dir):
             print(f"{kifu_dir} still not found")
+        kifu_path_pattern = os.path.join(
+            kifu_dir, kifu_path_pattern.split("/")[-1]
+        )
+        self._clear_buffer_if_new_dir(kifu_path_pattern)
         self._add_data_from_kifu(kifu_path_pattern)
+        if len(self._buffer) == 0:
+            sleep(0.1)
+            return
         network, optimizer = self._network_and_optimizer(
             candidate_path=[model_path, prev_model_path]
         )
@@ -197,15 +204,8 @@ class _NetworkTrainer:
             ]
         return out
 
-    def _add_data_from_kifu(self, kifu_path_pattern: str) -> None:
-        kifu_dir = sorted(
-            glob("/".join(kifu_path_pattern.split("/")[:-1])), reverse=True
-        )[0]
-        if not glob(
-            os.path.join(
-                kifu_dir, kifu_path_pattern.split("/")[-1] + ".loaded"
-            )
-        ):
+    def _clear_buffer_if_new_dir(self, kifu_path_pattern: str) -> None:
+        if not glob(kifu_path_pattern + ".loaded"):
             print("Removing data from previous policy", end="\r")
             if self._keep_previous_end_games:
                 self._buffer._buffer = [
@@ -215,7 +215,9 @@ class _NetworkTrainer:
                 ]
             else:
                 self._buffer._buffer = []
-        kifu_list = glob(kifu_dir + "/" + kifu_path_pattern.split("/")[-1])
+
+    def _add_data_from_kifu(self, kifu_path_pattern: str) -> None:
+        kifu_list = glob(kifu_path_pattern)
         new_data = self._read_kifu_list(kifu_list)
         for d in new_data:
             self._buffer.add(d)
