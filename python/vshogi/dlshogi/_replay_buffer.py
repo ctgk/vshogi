@@ -144,4 +144,9 @@ class ReplayBuffer(th.utils.data.Dataset):
             w = np.array(np.float32(self._buffer[ii]._max_of_weights))
         else:
             w = np.array(np.float32(1))
+            # w = np.array(
+            #     np.float32(1)
+            #     if self._buffer[ii].weight > 0
+            #     else np.float32(0.01)
+            # )
         return x.squeeze(), policy.squeeze(), value01, w

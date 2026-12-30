@@ -64,14 +64,14 @@ class _NetworkTrainer:
     def __call__(
         self,
         model_path: str,
-        prev_model_path: str | None,
+        prev_model_paths: list[str | None],
         kifu_path_pattern: str = "datasets/dataset_*/kifu_*.tsv",
     ) -> None:
         if not os.path.isdir(os.path.dirname(model_path)):
             os.makedirs(os.path.dirname(model_path))
-        if prev_model_path is None:
+        if len(prev_model_paths) == 0:
             network, optimizer = self._network_and_optimizer(
-                candidate_path=[model_path, prev_model_path]
+                candidate_path=[model_path, None]
             )
             edge_model = self._to_edge_model(network)
             with redirect_stdout(io.StringIO()):
@@ -86,13 +86,16 @@ class _NetworkTrainer:
         kifu_path_pattern = os.path.join(
             kifu_dir, kifu_path_pattern.split("/")[-1]
         )
-        self._clear_buffer_if_new_dir(kifu_path_pattern)
+        self._distill_buffer_if_new_dir(
+            prev_model_paths,
+            kifu_path_pattern,
+        )
         self._add_data_from_kifu(kifu_path_pattern)
         if len(self._buffer) == 0:
             sleep(0.1)
             return
         network, optimizer = self._network_and_optimizer(
-            candidate_path=[model_path, prev_model_path]
+            candidate_path=[model_path, prev_model_paths[0]]
         )
         loss_history = self._train(network, optimizer, model_path)
         if os.path.isdir(kifu_dir) and (
@@ -216,6 +219,62 @@ class _NetworkTrainer:
             else:
                 self._buffer._buffer = []
 
+    def _distill_buffer_if_new_dir(
+        self,
+        prev_model_paths: list[str],
+        kifu_path_pattern: str,
+    ) -> None:
+        a = self._loss["distill_alpha"]
+        if glob(kifu_path_pattern + ".loaded"):
+            return
+        if len(prev_model_paths) == 0 or (a < 1e-5):
+            self._buffer._buffer = []
+            return
+        for d in self._buffer._buffer:
+            d.malignancy *= min(d.malignancy, 0.9)
+        self._buffer._buffer = [
+            d for d in self._buffer._buffer if d.malignancy > 0.5
+        ]
+        pv_func = (
+            None
+            if prev_model_paths[0] is None
+            else PolicyValueFunction(
+                prev_model_paths[0].replace(".pth", ".tflite")
+            )
+        )
+        self._buffer._buffer = [
+            self._distill(pv_func, d) for d in self._buffer._buffer
+        ]
+        for model_path in prev_model_paths[1:]:
+            pv_func = (
+                None
+                if model_path is None
+                else PolicyValueFunction(model_path.replace(".pth", ".tflite"))
+            )
+            for data in self._buffer._buffer:
+                data.merge(self._distill(pv_func, data), weight=a)
+
+    def _distill(
+        self,
+        pv_func: PolicyValueFunction | None,
+        data: Data,
+    ) -> Data:
+        g = self._game_class(data.sfen)
+        if pv_func is None:
+            p_logits, v = np.zeros(g.num_dlshogi_policy), 0.0
+        else:
+            p_logits, v = pv_func(g)
+        policy = g.masked_softmax(p_logits)
+        value01 = float(np.clip(0.5 * (v + 1), 0, 1))
+        out = Data(
+            sfen=data.sfen,
+            policy=policy,
+            value01=value01,
+            weight=0.0,
+            count=0,
+        )
+        return out
+
     def _add_data_from_kifu(self, kifu_path_pattern: str) -> None:
         kifu_list = glob(kifu_path_pattern)
         new_data = self._read_kifu_list(kifu_list)
@@ -226,6 +285,8 @@ class _NetworkTrainer:
         print(f"Dataset Length = {len(self._buffer)}")
         data = {}
         for b in self._buffer._buffer:
+            if b.count == 0:
+                continue
             if b.sfen not in data:
                 data[b.sfen] = {"value": [], "weight": 0.0}
             for _ in range(b.count):
@@ -507,6 +568,12 @@ class _NetworkTrainer:
                 default=0.1,
                 show_default=True,
                 help="Coefficient for policy entropy regularization.",
+            ),
+            "loss-distill-alpha": cl.option(
+                f"--{prefix}loss-distill-alpha",
+                default=0.0,
+                show_default=True,
+                help="",
             ),
             "max-dataset-size": cl.option(
                 f"--{prefix}max-dataset-size",

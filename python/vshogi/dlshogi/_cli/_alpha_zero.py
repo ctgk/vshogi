@@ -82,7 +82,7 @@ def _cycle_selfplay_and_train(worker_type: type, trainer_type: type, **kwargs):
     if start == 0:
         trainer(
             weight_path.format(0),
-            None,
+            [],
             os.path.join(kwargs["output"], "datasets/dataset_*/kifu_*.tsv"),
         )
         start += 1
@@ -108,7 +108,10 @@ def _cycle_selfplay_and_train(worker_type: type, trainer_type: type, **kwargs):
             )
             trainer(
                 weight_path.format(ii),
-                weight_path.format(ii - 1),
+                [
+                    None if j == 0 else weight_path.format(j)
+                    for j in range(ii - 1, -1, -1)
+                ],
                 os.path.join(
                     kwargs["output"], "datasets/dataset_*/kifu_*.tsv"
                 ),
@@ -146,7 +149,10 @@ def _train(trainer_type: type, **kwargs):
         ii = _resume_from()
         trainer(
             model_path=model_path.format(ii),
-            prev_model_path=None if ii == 0 else model_path.format(ii - 1),
+            prev_model_paths=[
+                None if j == 0 else model_path.format(j)
+                for j in range(ii - 1, -1, -1)
+            ],
         )
 
 

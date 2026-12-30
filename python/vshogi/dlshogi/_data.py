@@ -42,6 +42,7 @@ class Data:
         other: "Data",
         *,
         max_weight: float = np.inf,
+        weight: float | None = None,
     ) -> "Data":
         """Merge another training datum for the same game position.
 
@@ -77,43 +78,45 @@ class Data:
             raise TypeError(f"Cannot merge Data with {type(other)} type.")
         if self.sfen != other.sfen:
             raise ValueError("Cannot merge data with different game positions")
-        assert self.count == 1
         total_count = self.count + other.count
         total_weight = self.weight + other.weight
+        ratio = self.weight / total_weight if weight is None else weight
         out = Data(
             sfen=self.sfen,
             policy=self._normalize(
-                {
-                    m: (
-                        self.policy.get(m, 0.0) * self.count
-                        + other.policy.get(m, 0.0) * other.count
-                    )
-                    / total_count
-                    for m in (
-                        set(self.policy.keys()) | set(other.policy.keys())
-                    )
-                }
+                self._lerp(
+                    self.policy,
+                    other.policy,
+                    (self.count / total_count if weight is None else ratio),
+                )
             ),
-            value01=(
-                (self.value01 * self.weight + other.value01 * other.weight)
-                / total_weight
-                if isinstance(self.value01, float)
-                else {
-                    m: (
-                        self.value01.get(m, 0.5) * self.weight
-                        + other.value01.get(m, 0.5) * other.weight
-                    )
-                    / total_weight
-                    for m in set(self.value01.keys())
-                    | set(other.value01.keys())
-                }
-            ),
+            value01=self._lerp(self.value01, other.value01, ratio, 0.5),
             weight=min(total_weight, max_weight),
-            malignancy=self.malignancy,
+            malignancy=self._lerp(self.malignancy, other.malignancy, ratio),
             count=total_count,
         )
         out._max_of_weights = max(self._max_of_weights, other._max_of_weights)
         return out
+
+    @staticmethod
+    def _lerp(
+        a: dict | float,
+        b: dict | float,
+        a_ratio: float = 0.5,
+        default: float = 0.0,
+    ) -> dict | float:
+        if isinstance(a, dict) and isinstance(b, dict):
+            if a == {} or b == {}:
+                return {}
+            return {
+                k: (
+                    a.get(k, default) * a_ratio
+                    + b.get(k, default) * (1 - a_ratio)
+                )
+                for k in set(a.keys()) | set(b.keys())
+            }
+        else:
+            return a * a_ratio + b * (1 - a_ratio)
 
     @staticmethod
     def _normalize(d: dict) -> dict:
